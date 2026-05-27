@@ -1,0 +1,10 @@
+# Generated outputs
+*.docx
+manifest.json
+
+# Python
+__pycache__/
+*.pyc
+
+# OS
+.DS_Store

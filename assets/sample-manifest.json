@@ -1,0 +1,175 @@
+{
+  "title": "TaskAPI — Code Overview",
+  "subtitle": "Generated with beginner-friendly annotations — 2026/05/26",
+  "sections": [
+    {
+      "heading": "1. Project Overview",
+      "level": 1,
+      "content": [
+        {
+          "type": "paragraph",
+          "text": "TaskAPI is a RESTful task management backend built with Flask and SQLAlchemy. It provides CRUD endpoints for creating, listing, updating, and deleting tasks. The project follows the MVC pattern: Flask routes handle HTTP requests (Controller), SQLAlchemy models represent database tables (Model), and JSON responses serve as the View layer."
+        },
+        {
+          "type": "table",
+          "cols": 2,
+          "rows": [
+            ["Category", "Details"],
+            ["Language", "Python 3.12"],
+            ["Framework", "Flask 3.0"],
+            ["ORM", "SQLAlchemy 2.0"],
+            ["Database", "PostgreSQL (prod) / SQLite (dev)"],
+            ["Project type", "REST API backend"]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "2. Directory Structure",
+      "level": 1,
+      "content": [
+        {
+          "type": "paragraph",
+          "text": "The project follows a standard Flask application layout. Each directory has a single responsibility:"
+        },
+        {
+          "type": "table",
+          "cols": 2,
+          "rows": [
+            ["Directory / File", "Purpose"],
+            ["app.py", "Application entry point — creates the Flask app and starts the dev server"],
+            ["config.py", "Configuration classes for dev, test, and production environments"],
+            ["models/", "SQLAlchemy ORM models — each file maps to a database table"],
+            ["routes/", "Flask route handlers (controllers) — one file per resource"],
+            ["services/", "Business logic layer — called by routes, interacts with models"],
+            ["db/", "Database migration scripts managed by Alembic"],
+            ["tests/", "Unit tests (pytest) — mirrors the source directory structure"],
+            ["requirements.txt", "Python package dependencies"]
+          ]
+        }
+      ]
+    },
+    {
+      "heading": "routes/ — HTTP Route Handlers",
+      "level": 1,
+      "content": [
+        {
+          "type": "paragraph",
+          "text": "Each file in this directory defines Flask routes for a single resource. Routes handle request parsing, call the service layer, and return JSON responses. Below is the core task creation endpoint from routes/tasks.py:"
+        },
+        {
+          "type": "code_block",
+          "language": "python",
+          "code": "@app.route('/tasks', methods=['POST'])\ndef create_task():\n    data = request.get_json()\n    task = Task(title=data['title'], done=False)\n    db.session.add(task)\n    db.session.commit()\n    return jsonify(task.to_dict()), 201",
+          "beginner_note": {
+            "summary": "This is a Flask route handler that creates a new task in the database when a POST request is sent to /tasks.",
+            "syntax_spotlight": [
+              {
+                "element": "@app.route(...)",
+                "explanation": "This is a Python decorator — it registers the function below it as the handler for POST requests to /tasks. Think of it as 'attaching' the function to a URL."
+              },
+              {
+                "element": "db.session.add() + commit()",
+                "explanation": "SQLAlchemy uses a 'session' as a staging area. add() queues the new object, and commit() saves all queued changes to the database at once as a single transaction."
+              },
+              {
+                "element": "methods=['POST']",
+                "explanation": "Flask routes handle GET requests by default. Adding methods=['POST'] tells Flask this endpoint only accepts POST requests (used for creating data)."
+              }
+            ],
+            "functions": [
+              {
+                "name": "request.get_json()",
+                "description": "Parses the incoming HTTP request body as JSON and returns it as a Python dict",
+                "params": "None (reads from the HTTP request body)",
+                "returns": "dict — the parsed JSON data"
+              },
+              {
+                "name": "Task(title=..., done=...)",
+                "description": "Creates a new Task model instance (a Python object representing a row in the tasks table)",
+                "params": "title (str): the task text; done (bool): whether the task is complete",
+                "returns": "Task object — not yet saved to the database"
+              },
+              {
+                "name": "db.session.add(task)",
+                "description": "Stages the new Task object to be inserted into the database",
+                "params": "task (Task): the model instance to insert",
+                "returns": "None"
+              },
+              {
+                "name": "db.session.commit()",
+                "description": "Executes all pending database operations as a single transaction",
+                "params": "None",
+                "returns": "None — side effect: data is written to the database"
+              },
+              {
+                "name": "jsonify(...)",
+                "description": "Converts a Python dict to a JSON HTTP response with the correct Content-Type header",
+                "params": "obj (dict): the data to convert",
+                "returns": "Flask Response object with Content-Type: application/json"
+              }
+            ],
+            "gotcha": "If data['title'] doesn't exist in the request JSON, this code will raise a KeyError and return a 500 error. In production, you should validate the input first — for example, with a schema validation library like marshmallow or pydantic."
+          }
+        },
+        {
+          "type": "term_def",
+          "term": "route handler",
+          "definition": "路由处理函数：一个与特定 URL 和 HTTP 方法绑定的函数，当匹配的请求到达时被调用"
+        },
+        {
+          "type": "term_def",
+          "term": "transaction",
+          "definition": "事务：一组数据库操作要么全部成功要么全部撤销，保证数据一致性。SQLAlchemy 的 session 默认使用事务"
+        }
+      ]
+    },
+    {
+      "heading": "models/ — Database Models",
+      "level": 1,
+      "content": [
+        {
+          "type": "paragraph",
+          "text": "Models define the shape of database tables as Python classes. Each class attribute maps to a table column. SQLAlchemy handles translating between Python objects and SQL rows."
+        },
+        {
+          "type": "code_block",
+          "language": "python",
+          "code": "class Task(db.Model):\n    __tablename__ = 'tasks'\n\n    id: Mapped[int] = mapped_column(primary_key=True)\n    title: Mapped[str] = mapped_column(String(200), nullable=False)\n    done: Mapped[bool] = mapped_column(default=False)\n    created_at: Mapped[datetime] = mapped_column(default=func.now())\n\n    def to_dict(self) -> dict:\n        return {\n            'id': self.id,\n            'title': self.title,\n            'done': self.done,\n            'created_at': self.created_at.isoformat()\n        }",
+          "beginner_note": {
+            "summary": "Defines the Task database table as a Python class. Each task has an id, title, done status, and creation timestamp. The to_dict() method converts a Task object to a JSON-safe dictionary.",
+            "syntax_spotlight": [
+              {
+                "element": "class Task(db.Model):",
+                "explanation": "Inheriting from db.Model tells SQLAlchemy this class represents a database table. Every Flask-SQLAlchemy model must extend db.Model."
+              },
+              {
+                "element": "Mapped[int] / Mapped[str]",
+                "explanation": "These are SQLAlchemy 2.0 type hints using Python generics. Mapped[int] means 'this column holds integers and SQLAlchemy knows how to map it.' It replaces the older Column(Integer) syntax and gives better IDE autocomplete."
+              },
+              {
+                "element": "func.now()",
+                "explanation": "func.now() calls the database server's NOW() function at INSERT time, not Python's datetime.now(). This means the timestamp is set by the database, not the application — important for consistency across multiple app servers."
+              }
+            ],
+            "functions": [
+              {
+                "name": "mapped_column(...)",
+                "description": "Declares a table column with type and constraints (primary key, nullable, default value)",
+                "params": "primary_key (bool), nullable (bool), default (value or callable)",
+                "returns": "SQLAlchemy column definition"
+              },
+              {
+                "name": "to_dict()",
+                "description": "Converts the Task model instance to a plain Python dict for JSON serialization",
+                "params": "None (uses self)",
+                "returns": "dict with keys: id, title, done, created_at (ISO format string)"
+              }
+            ],
+            "gotcha": "The to_dict() method must be defined manually — SQLAlchemy models don't auto-serialize to JSON. If you add a new column to the model but forget to add it to to_dict(), it will silently be missing from API responses."
+          }
+        }
+      ]
+    }
+  ]
+}
